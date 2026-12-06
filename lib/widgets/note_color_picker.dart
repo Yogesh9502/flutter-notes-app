@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 
 class NoteColorPicker extends StatelessWidget {
@@ -44,11 +43,7 @@ class NoteColorPicker extends StatelessWidget {
               ),
             ),
             child: selected
-                ? const Icon(
-                    Icons.check,
-                    size: 18,
-                    color: Colors.black87,
-                  )
+                ? const Icon(Icons.check, size: 18, color: Colors.black87)
                 : null,
           ),
         );

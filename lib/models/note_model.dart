@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Note {
   final String id;
@@ -36,6 +37,7 @@ class Note {
     );
   }
 
+  // SQLite format.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -55,12 +57,41 @@ class Note {
       content: map['content'] as String,
       colorValue: map['color_value'] as int,
       isPinned: map['is_pinned'] == 1,
-      createdAt: DateTime.fromMillisecondsSinceEpoch(
-        map['created_at'] as int,
-      ),
-      updatedAt: DateTime.fromMillisecondsSinceEpoch(
-        map['updated_at'] as int,
-      ),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updated_at'] as int),
     );
+  }
+
+  // Firestore format.
+  Map<String, dynamic> toFirestore() {
+    return {
+      'title': title,
+      'content': content,
+      'colorValue': colorValue,
+      'isPinned': isPinned,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'updatedAt': Timestamp.fromDate(updatedAt),
+    };
+  }
+
+  factory Note.fromFirestore(String id, Map<String, dynamic> map) {
+    return Note(
+      id: id,
+      title: map['title'] as String? ?? '',
+      content: map['content'] as String? ?? '',
+      colorValue: (map['colorValue'] as num?)?.toInt() ?? 0xFFFFFFFF,
+      isPinned: map['isPinned'] as bool? ?? false,
+      createdAt: _readDate(map['createdAt']),
+      updatedAt: _readDate(map['updatedAt']),
+    );
+  }
+
+  static DateTime _readDate(dynamic value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is int) {
+      return DateTime.fromMillisecondsSinceEpoch(value);
+    }
+    return DateTime.now();
   }
 }
