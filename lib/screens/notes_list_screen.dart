@@ -124,7 +124,7 @@ class NotesListScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'NEXUS NOTES',
+                          'NOTES',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
@@ -134,7 +134,7 @@ class NotesListScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Your workspace',
+                          'Your workspace for ideas',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
@@ -197,7 +197,7 @@ class NotesListScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 5),
                             Text(
-                              'All your thoughts, in one place.',
+                              'All your thoughts, in one place. Organize, edit, and create notes effortlessly.',
                               style: theme.textTheme.bodyMedium,
                             ),
                           ],
