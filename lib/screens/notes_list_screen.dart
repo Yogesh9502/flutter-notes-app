@@ -6,8 +6,11 @@ import '../providers/notes_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/empty_notes_widget.dart';
 import '../widgets/note_card.dart';
+import 'categories_screen.dart';
 import 'note_editor_screen.dart';
+import 'profile_screen.dart';
 import 'settings_screen.dart';
+import 'trash_screen.dart';
 
 class NotesListScreen extends StatelessWidget {
   const NotesListScreen({super.key});
@@ -19,6 +22,27 @@ class NotesListScreen extends StatelessWidget {
     );
   }
 
+  void _openCategories(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CategoriesScreen()),
+    );
+  }
+
+  void _openTrash(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const TrashScreen()),
+    );
+  }
+
+  void _openProfile(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ProfileScreen()),
+    );
+  }
+
   void _openSettings(BuildContext context) {
     Navigator.push(
       context,
@@ -26,28 +50,36 @@ class NotesListScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _deleteWithUndo(BuildContext context, Note note) async {
+  Future<void> _moveToTrash(BuildContext context, Note note) async {
     final provider = context.read<NotesProvider>();
 
-    await provider.deleteNote(note.id);
+    try {
+      await provider.moveToTrash(note);
 
-    if (!context.mounted) return;
+      if (!context.mounted) return;
 
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '"${note.title.isEmpty ? 'Untitled' : note.title}" deleted',
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '"${note.title.isEmpty ? 'Untitled' : note.title}" moved to Trash',
+          ),
+          action: SnackBarAction(
+            label: 'UNDO',
+            onPressed: () {
+              provider.restoreFromTrash(note);
+            },
+          ),
         ),
-        action: SnackBarAction(
-          label: 'UNDO',
-          onPressed: () {
-            provider.restoreNote(note);
-          },
-        ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to move note to Trash: $e')),
+      );
+    }
   }
 
   Widget _buildNoteItem(BuildContext context, Note note) {
@@ -66,11 +98,223 @@ class NotesListScreen extends StatelessWidget {
         ),
         child: const Icon(Icons.delete_outline, color: Colors.white, size: 28),
       ),
-      onDismissed: (_) => _deleteWithUndo(context, note),
+      onDismissed: (_) {
+        _moveToTrash(context, note);
+      },
       child: NoteCard(
         note: note,
         onTap: () => _openEditor(context, note),
         onPin: () => provider.togglePin(note),
+      ),
+    );
+  }
+
+  Widget _buildFilters(BuildContext context, NotesProvider provider) {
+    final theme = Theme.of(context);
+    final secondary = theme.colorScheme.onSurfaceVariant;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: theme.dividerColor),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: provider.selectedCategory ?? '',
+                hint: const Text('Category'),
+                icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                style: TextStyle(
+                  color: theme.colorScheme.onSurface,
+                  fontSize: 12,
+                ),
+                items: [
+                  const DropdownMenuItem(
+                    value: '',
+                    child: Text('All categories'),
+                  ),
+                  ...provider.categories.map(
+                    (category) => DropdownMenuItem(
+                      value: category,
+                      child: Text(category, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ],
+                onChanged: (value) {
+                  provider.setCategoryFilter(
+                    value == null || value.isEmpty ? null : value,
+                  );
+                },
+              ),
+            ),
+          ),
+
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: theme.dividerColor),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: provider.selectedTag ?? '',
+                hint: const Text('Tag'),
+                icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                style: TextStyle(
+                  color: theme.colorScheme.onSurface,
+                  fontSize: 12,
+                ),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('All tags')),
+                  ...provider.tags.map(
+                    (tag) => DropdownMenuItem(
+                      value: tag,
+                      child: Text(tag, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ],
+                onChanged: (value) {
+                  provider.setTagFilter(
+                    value == null || value.isEmpty ? null : value,
+                  );
+                },
+              ),
+            ),
+          ),
+
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: theme.dividerColor),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<NoteSortOption>(
+                value: provider.sortOption,
+                icon: const Icon(Icons.sort_rounded),
+                style: TextStyle(
+                  color: theme.colorScheme.onSurface,
+                  fontSize: 12,
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: NoteSortOption.recentlyUpdated,
+                    child: Text('Recently updated'),
+                  ),
+                  DropdownMenuItem(
+                    value: NoteSortOption.oldestUpdated,
+                    child: Text('Oldest updated'),
+                  ),
+                  DropdownMenuItem(
+                    value: NoteSortOption.titleAscending,
+                    child: Text('Title A–Z'),
+                  ),
+                  DropdownMenuItem(
+                    value: NoteSortOption.titleDescending,
+                    child: Text('Title Z–A'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    provider.setSortOption(value);
+                  }
+                },
+              ),
+            ),
+          ),
+
+          if (provider.selectedCategory != null || provider.selectedTag != null)
+            TextButton.icon(
+              onPressed: provider.clearFilters,
+              icon: const Icon(Icons.filter_alt_off, size: 16),
+              label: const Text('Clear filters'),
+              style: TextButton.styleFrom(
+                foregroundColor: secondary,
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSyncStatus(BuildContext context, NotesProvider provider) {
+    final theme = Theme.of(context);
+
+    final message = provider.syncMessage ?? 'Checking synchronization...';
+
+    final isSyncing = provider.isSyncing;
+    final isSynced = message == 'Synced';
+
+    final icon = isSyncing
+        ? Icons.sync_rounded
+        : isSynced
+        ? Icons.cloud_done_rounded
+        : Icons.cloud_off_rounded;
+
+    final color = isSyncing
+        ? AppTheme.secondary
+        : isSynced
+        ? Colors.green
+        : Colors.orange;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Material(
+          color: color.withValues(alpha: 0.09),
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: isSyncing ? null : provider.retrySync,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isSyncing)
+                    SizedBox(
+                      width: 15,
+                      height: 15,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: color,
+                      ),
+                    )
+                  else
+                    Icon(icon, size: 16, color: color),
+
+                  const SizedBox(width: 8),
+
+                  Text(
+                    message,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurface,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+
+                  if (!isSyncing) ...[
+                    const SizedBox(width: 7),
+                    Icon(Icons.refresh_rounded, size: 14, color: color),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -124,7 +368,7 @@ class NotesListScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'NEXUS NOTES',
+                          'NOTES',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
@@ -134,9 +378,9 @@ class NotesListScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Your workspace',
+                          'Your workspace for ideas',
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 15,
                             fontWeight: FontWeight.w700,
                             color: foreground,
                           ),
@@ -149,13 +393,19 @@ class NotesListScreen extends StatelessWidget {
                     icon: provider.isGridView
                         ? Icons.view_list_rounded
                         : Icons.grid_view_rounded,
-                    tooltip: provider.isGridView
-                        ? 'Switch to list view'
-                        : 'Switch to grid view',
+                    tooltip: 'Change view',
                     onTap: provider.toggleView,
                   ),
 
-                  const SizedBox(width: 9),
+                  const SizedBox(width: 7),
+
+                  _HeaderAction(
+                    icon: Icons.person_outline_rounded,
+                    tooltip: 'Profile',
+                    onTap: () => _openProfile(context),
+                  ),
+
+                  const SizedBox(width: 7),
 
                   _HeaderAction(
                     icon: Icons.settings_outlined,
@@ -166,9 +416,12 @@ class NotesListScreen extends StatelessWidget {
               ),
             ),
 
-            // MAIN CONTENT HEADER
+            // CLOUD SYNCHRONIZATION STATUS
+            _buildSyncStatus(context, provider),
+
+            // MAIN INTRODUCTION
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -178,7 +431,7 @@ class NotesListScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            const Text(
                               'THINK. WRITE. CREATE.',
                               style: TextStyle(
                                 color: AppTheme.secondary,
@@ -203,10 +456,9 @@ class NotesListScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-
                       Container(
-                        width: 65,
-                        height: 65,
+                        width: 60,
+                        height: 60,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: AppTheme.primary.withValues(alpha: 0.12),
@@ -217,19 +469,18 @@ class NotesListScreen extends StatelessWidget {
                         child: const Icon(
                           Icons.lightbulb_outline_rounded,
                           color: AppTheme.primary,
-                          size: 31,
+                          size: 30,
                         ),
                       ),
                     ],
                   ),
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
-                  // NOTES STATISTICS
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 17,
+                      horizontal: 16,
+                      vertical: 15,
                     ),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -247,9 +498,9 @@ class NotesListScreen extends StatelessWidget {
                         const Icon(
                           Icons.description_outlined,
                           color: AppTheme.primary,
-                          size: 27,
+                          size: 26,
                         ),
-                        const SizedBox(width: 13),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,13 +509,14 @@ class NotesListScreen extends StatelessWidget {
                                 '${provider.totalNotes} notes created',
                                 style: TextStyle(
                                   color: foreground,
-                                  fontSize: 15,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                'Your ideas are safely organized.',
+                                '${provider.pinnedNotes} pinned · '
+                                '${provider.trashCount} in Trash',
                                 style: TextStyle(
                                   color: secondary,
                                   fontSize: 11,
@@ -273,16 +525,16 @@ class NotesListScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.all(9),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primary.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.auto_awesome,
-                            color: AppTheme.primary,
-                            size: 19,
+                        IconButton(
+                          tooltip: 'Open Trash',
+                          onPressed: () => _openTrash(context),
+                          icon: Badge(
+                            label: Text('${provider.trashCount}'),
+                            isLabelVisible: provider.trashCount > 0,
+                            child: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: AppTheme.primary,
+                            ),
                           ),
                         ),
                       ],
@@ -292,13 +544,13 @@ class NotesListScreen extends StatelessWidget {
               ),
             ),
 
-            // SEARCH BAR
+            // SEARCH
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
               child: TextField(
                 onChanged: provider.setSearchQuery,
                 decoration: InputDecoration(
-                  hintText: 'Search your thoughts...',
+                  hintText: 'Search title, content, category or tag...',
                   prefixIcon: const Icon(
                     Icons.search_rounded,
                     color: AppTheme.secondary,
@@ -312,7 +564,10 @@ class NotesListScreen extends StatelessWidget {
               ),
             ),
 
-            // NOTES SECTION TITLE
+            // CATEGORY / TAG / SORT FILTERS
+            _buildFilters(context, provider),
+
+            // COLLECTION HEADER
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: Row(
@@ -335,11 +590,20 @@ class NotesListScreen extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    onPressed: () => _openCategories(context),
+                    icon: const Icon(Icons.folder_outlined, size: 16),
+                    label: const Text('Categories'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
                 ],
               ),
             ),
 
-            // NOTES CONTENT
+            // NOTES
             Expanded(child: _buildBody(context, provider, notes)),
           ],
         ),
@@ -396,7 +660,12 @@ class NotesListScreen extends StatelessWidget {
     }
 
     if (notes.isEmpty) {
-      return EmptyNotesWidget(isSearching: provider.totalNotes > 0);
+      final hasFilters =
+          provider.selectedCategory != null || provider.selectedTag != null;
+
+      return EmptyNotesWidget(
+        isSearching: provider.totalNotes > 0 || hasFilters,
+      );
     }
 
     return LayoutBuilder(
@@ -409,7 +678,7 @@ class NotesListScreen extends StatelessWidget {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: SizedBox(
-                  height: 180,
+                  height: 205,
                   child: _buildNoteItem(context, notes[index]),
                 ),
               );
@@ -431,7 +700,7 @@ class NotesListScreen extends StatelessWidget {
             crossAxisCount: columns,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 220,
+            mainAxisExtent: 255,
           ),
           itemCount: notes.length,
           itemBuilder: (context, index) {
@@ -456,29 +725,24 @@ class _HeaderAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Theme.of(context).colorScheme.surface
-            .withValues(alpha: isDark ? 0.8 : 1),
-        borderRadius: BorderRadius.circular(14),
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(13),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
           onTap: onTap,
+          borderRadius: BorderRadius.circular(13),
           child: Container(
-            width: 43,
-            height: 43,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: Theme.of(context).dividerColor.withValues(alpha: 0.5),
-              ),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: Theme.of(context).dividerColor),
             ),
             child: Icon(
               icon,
-              size: 21,
+              size: 20,
               color: Theme.of(context).colorScheme.onSurface,
             ),
           ),

@@ -15,6 +15,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
+  final _nameController = TextEditingController();
 
   final AuthService _authService = AuthService();
 
@@ -27,20 +28,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
+    _nameController.dispose();
     super.dispose();
   }
 
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_isLoading) return;
 
     setState(() => _isLoading = true);
 
     try {
       await _authService.register(
+        displayName: _nameController.text.trim(),
         email: _emailController.text,
         password: _passwordController.text,
       );
-
       // AuthGate will automatically open the Notes screen.
     } catch (e) {
       if (!mounted) return;
@@ -157,6 +160,35 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
 
                       const SizedBox(height: 28),
+
+                      _label('YOUR NAME'),
+                      const SizedBox(height: 9),
+
+                      TextFormField(
+                        controller: _nameController,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        maxLength: 40,
+                        decoration: _decoration(
+                          'Enter your name',
+                          Icons.person_outline_rounded,
+                        ),
+                        validator: (value) {
+                          final name = value?.trim() ?? '';
+
+                          if (name.isEmpty) {
+                            return 'Your name is required';
+                          }
+
+                          if (name.length < 2) {
+                            return 'Name must contain at least 2 characters';
+                          }
+
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 12),
 
                       _label('EMAIL ADDRESS'),
                       const SizedBox(height: 9),

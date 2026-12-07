@@ -18,6 +18,8 @@ class NoteEditorScreen extends StatefulWidget {
 class _NoteEditorScreenState extends State<NoteEditorScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _contentController;
+  late final TextEditingController _categoryController;
+  late final TextEditingController _tagsController;
 
   late int _selectedColor;
   late bool _isPinned;
@@ -31,8 +33,9 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final note = widget.note;
 
     _titleController = TextEditingController(text: note?.title ?? '');
-
     _contentController = TextEditingController(text: note?.content ?? '');
+    _categoryController = TextEditingController(text: note?.category ?? '');
+    _tagsController = TextEditingController(text: note?.tags.join(', ') ?? '');
 
     _selectedColor = note?.colorValue ?? 0xFFFFF1B8;
     _isPinned = note?.isPinned ?? false;
@@ -42,7 +45,20 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   void dispose() {
     _titleController.dispose();
     _contentController.dispose();
+    _categoryController.dispose();
+    _tagsController.dispose();
     super.dispose();
+  }
+
+  List<String> _parseTags() {
+    final tags = _tagsController.text
+        .split(',')
+        .map((tag) => tag.trim())
+        .where((tag) => tag.isNotEmpty)
+        .toSet()
+        .toList();
+
+    return tags;
   }
 
   Future<void> _saveNote() async {
@@ -50,6 +66,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
     final title = _titleController.text.trim();
     final content = _contentController.text.trim();
+    final category = _categoryController.text.trim();
+    final tags = _parseTags();
 
     if (title.isEmpty && content.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -62,34 +80,32 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
     try {
       final provider = context.read<NotesProvider>();
+      final normalizedCategory = category.isEmpty ? null : category;
 
       if (widget.note == null) {
         await provider.addNote(
           title: title,
           content: content,
           colorValue: _selectedColor,
+          isPinned: _isPinned,
+          category: normalizedCategory,
+          tags: tags,
         );
-
-        if (_isPinned && provider.notes.isNotEmpty) {
-          final created = provider.notes.first;
-
-          if (!created.isPinned) {
-            await provider.togglePin(created);
-          }
-        }
       } else {
-        await provider.updateNote(
-          widget.note!.copyWith(
-            title: title,
-            content: content,
-            colorValue: _selectedColor,
-            isPinned: _isPinned,
-          ),
+        final updatedNote = widget.note!.copyWith(
+          title: title,
+          content: content,
+          colorValue: _selectedColor,
+          isPinned: _isPinned,
+          category: normalizedCategory,
+          clearCategory: normalizedCategory == null,
+          tags: tags,
         );
+
+        await provider.updateNote(updatedNote);
       }
 
       if (!mounted) return;
-
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
@@ -101,13 +117,54 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
   }
 
+  InputDecoration _fieldDecoration({
+    required String hint,
+    required bool isDark,
+    Widget? prefixIcon,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      prefixIcon: prefixIcon,
+      filled: true,
+      fillColor: isDark ? AppTheme.darkSurface : Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.06),
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
+      ),
+    );
+  }
+
+  Widget _sectionLabel(String label, Color color) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.4,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.note != null;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final surfaceColor = isDark ? AppTheme.darkSurface : Colors.white;
-
     final secondaryColor = isDark ? Colors.white60 : Colors.black54;
 
     return Scaffold(
@@ -145,7 +202,6 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: AppTheme.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -158,274 +214,197 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 850),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Editor introduction.
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(
-                          isEditing
-                              ? Icons.edit_note_rounded
-                              : Icons.auto_awesome_rounded,
-                          color: AppTheme.primary,
-                          size: 23,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              isEditing
-                                  ? 'REFINE YOUR THOUGHTS'
-                                  : 'CAPTURE YOUR IDEAS',
-                              style: TextStyle(
-                                color: AppTheme.primary,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              isEditing
-                                  ? 'Make it better.'
-                                  : 'Every idea matters.',
-                              style: TextStyle(
-                                color: secondaryColor,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (_isPinned)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.push_pin,
-                                color: AppTheme.primary,
-                                size: 13,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'PINNED',
-                                style: TextStyle(
-                                  color: AppTheme.primary,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Title field.
-                  Text(
-                    'NOTE TITLE',
-                    style: TextStyle(
-                      color: secondaryColor,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _titleController,
-                    style: TextStyle(
-                      color: isDark ? Colors.white : Colors.black87,
-                      fontSize: 25,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'Give your note a title...',
-                      hintStyle: TextStyle(
-                        color: secondaryColor.withValues(alpha: 0.65),
-                        fontSize: 21,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      filled: true,
-                      fillColor: surfaceColor,
-                      contentPadding: const EdgeInsets.all(18),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        borderSide: BorderSide(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.08)
-                              : Colors.black.withValues(alpha: 0.05),
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        borderSide: const BorderSide(
-                          color: AppTheme.primary,
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                    textCapitalization: TextCapitalization.sentences,
-                    maxLines: null,
-                  ),
-
-                  const SizedBox(height: 22),
-
-                  // Content heading.
-                  Row(
-                    children: [
-                      Text(
-                        'YOUR THOUGHTS',
-                        style: TextStyle(
-                          color: secondaryColor,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.4,
-                        ),
-                      ),
-                      const Spacer(),
-                      Icon(Icons.edit_rounded, size: 13, color: secondaryColor),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Start writing',
-                        style: TextStyle(color: secondaryColor, fontSize: 11),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  // Content field.
-                  Expanded(
-                    child: Container(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: surfaceColor,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.08)
-                              : Colors.black.withValues(alpha: 0.05),
-                        ),
+                        color: AppTheme.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                      padding: const EdgeInsets.all(18),
-                      child: TextField(
-                        controller: _contentController,
-                        decoration: InputDecoration(
-                          hintText:
-                              'Write anything on your mind...\n\n'
-                              'Your ideas, thoughts and plans '
-                              'belong here.',
-                          hintStyle: TextStyle(
-                            color: secondaryColor.withValues(alpha: 0.65),
-                            height: 1.7,
-                            fontSize: 14,
-                          ),
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                        style: TextStyle(
-                          color: isDark ? Colors.white : Colors.black87,
-                          fontSize: 15,
-                          height: 1.7,
-                        ),
-                        textCapitalization: TextCapitalization.sentences,
-                        keyboardType: TextInputType.multiline,
-                        expands: true,
-                        maxLines: null,
-                        textAlignVertical: TextAlignVertical.top,
+                      child: Icon(
+                        isEditing
+                            ? Icons.edit_note_rounded
+                            : Icons.auto_awesome_rounded,
+                        color: AppTheme.primary,
+                        size: 24,
                       ),
                     ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Color picker section.
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: surfaceColor,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.black.withValues(alpha: 0.05),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.palette_outlined,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isEditing
+                                ? 'REFINE YOUR THOUGHTS'
+                                : 'CAPTURE YOUR IDEAS',
+                            style: const TextStyle(
                               color: AppTheme.primary,
-                              size: 19,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.4,
                             ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'Note appearance',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                              ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            isEditing
+                                ? 'Make it better.'
+                                : 'Every idea matters.',
+                            style: TextStyle(
+                              color: secondaryColor,
+                              fontSize: 13,
                             ),
-                            const Spacer(),
-                            Text(
-                              'Choose a color',
-                              style: TextStyle(
-                                color: secondaryColor,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_isPinned)
+                      const Chip(
+                        avatar: Icon(
+                          Icons.push_pin,
+                          size: 14,
+                          color: AppTheme.primary,
                         ),
-                        const SizedBox(height: 14),
-                        NoteColorPicker(
-                          selectedColor: _selectedColor,
-                          onColorSelected: (color) {
-                            setState(() => _selectedColor = color);
-                          },
-                        ),
-                      ],
+                        label: Text('PINNED'),
+                      ),
+                  ],
+                ),
+
+                const SizedBox(height: 24),
+
+                _sectionLabel('NOTE TITLE', secondaryColor),
+                TextField(
+                  controller: _titleController,
+                  textCapitalization: TextCapitalization.sentences,
+                  maxLines: null,
+                  style: TextStyle(
+                    fontSize: 23,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                  decoration: _fieldDecoration(
+                    hint: 'Give your note a title...',
+                    isDark: isDark,
+                  ),
+                ),
+
+                const SizedBox(height: 22),
+
+                _sectionLabel('YOUR THOUGHTS', secondaryColor),
+                TextField(
+                  controller: _contentController,
+                  minLines: 8,
+                  maxLines: 16,
+                  keyboardType: TextInputType.multiline,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : Colors.black87,
+                    fontSize: 15,
+                    height: 1.7,
+                  ),
+                  decoration: _fieldDecoration(
+                    hint: 'Write anything on your mind...',
+                    isDark: isDark,
+                  ),
+                ),
+
+                const SizedBox(height: 22),
+
+                _sectionLabel('CATEGORY', secondaryColor),
+                TextField(
+                  controller: _categoryController,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: _fieldDecoration(
+                    hint: 'e.g. Work, Personal, Ideas',
+                    isDark: isDark,
+                    prefixIcon: const Icon(
+                      Icons.folder_outlined,
+                      color: AppTheme.primary,
                     ),
                   ),
+                ),
 
-                  if (_isSaving) ...[
-                    const SizedBox(height: 12),
-                    const LinearProgressIndicator(),
-                  ],
+                const SizedBox(height: 7),
+                Text(
+                  'Use one category to organize this note.',
+                  style: TextStyle(color: secondaryColor, fontSize: 11),
+                ),
+
+                const SizedBox(height: 22),
+
+                _sectionLabel('TAGS', secondaryColor),
+                TextField(
+                  controller: _tagsController,
+                  textCapitalization: TextCapitalization.none,
+                  decoration: _fieldDecoration(
+                    hint: 'flutter, ideas, project',
+                    isDark: isDark,
+                    prefixIcon: const Icon(
+                      Icons.sell_outlined,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 7),
+                Text(
+                  'Separate multiple tags with commas.',
+                  style: TextStyle(color: secondaryColor, fontSize: 11),
+                ),
+
+                const SizedBox(height: 22),
+
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: isDark ? AppTheme.darkSurface : Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.05),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.palette_outlined,
+                            color: AppTheme.primary,
+                            size: 19,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Note appearance',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      NoteColorPicker(
+                        selectedColor: _selectedColor,
+                        onColorSelected: (color) {
+                          setState(() => _selectedColor = color);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+
+                if (_isSaving) ...[
+                  const SizedBox(height: 16),
+                  const LinearProgressIndicator(),
                 ],
-              ),
+              ],
             ),
           ),
         ),
