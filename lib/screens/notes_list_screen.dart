@@ -18,52 +18,39 @@ class NotesListScreen extends StatelessWidget {
   void _openEditor(BuildContext context, [Note? note]) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => NoteEditorScreen(note: note),
-      ),
+      MaterialPageRoute(builder: (_) => NoteEditorScreen(note: note)),
     );
   }
 
   void _openCategories(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const CategoriesScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const CategoriesScreen()),
     );
   }
 
   void _openTrash(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const TrashScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const TrashScreen()),
     );
   }
 
   void _openProfile(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const ProfileScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const ProfileScreen()),
     );
   }
 
   void _openSettings(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const SettingsScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const SettingsScreen()),
     );
   }
 
-  Future<void> _moveToTrash(
-    BuildContext context,
-    Note note,
-  ) async {
+  Future<void> _moveToTrash(BuildContext context, Note note) async {
     final provider = context.read<NotesProvider>();
 
     try {
@@ -109,11 +96,7 @@ class NotesListScreen extends StatelessWidget {
           color: Colors.red.shade600,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: const Icon(
-          Icons.delete_outline,
-          color: Colors.white,
-          size: 28,
-        ),
+        child: const Icon(Icons.delete_outline, color: Colors.white, size: 28),
       ),
       onDismissed: (_) {
         _moveToTrash(context, note);
@@ -126,10 +109,7 @@ class NotesListScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildFilters(
-    BuildContext context,
-    NotesProvider provider,
-  ) {
+  Widget _buildFilters(BuildContext context, NotesProvider provider) {
     final theme = Theme.of(context);
     final secondary = theme.colorScheme.onSurfaceVariant;
 
@@ -164,10 +144,7 @@ class NotesListScreen extends StatelessWidget {
                   ...provider.categories.map(
                     (category) => DropdownMenuItem(
                       value: category,
-                      child: Text(
-                        category,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      child: Text(category, overflow: TextOverflow.ellipsis),
                     ),
                   ),
                 ],
@@ -197,17 +174,11 @@ class NotesListScreen extends StatelessWidget {
                   fontSize: 12,
                 ),
                 items: [
-                  const DropdownMenuItem(
-                    value: '',
-                    child: Text('All tags'),
-                  ),
+                  const DropdownMenuItem(value: '', child: Text('All tags')),
                   ...provider.tags.map(
                     (tag) => DropdownMenuItem(
                       value: tag,
-                      child: Text(
-                        tag,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      child: Text(tag, overflow: TextOverflow.ellipsis),
                     ),
                   ),
                 ],
@@ -262,8 +233,7 @@ class NotesListScreen extends StatelessWidget {
             ),
           ),
 
-          if (provider.selectedCategory != null ||
-              provider.selectedTag != null)
+          if (provider.selectedCategory != null || provider.selectedTag != null)
             TextButton.icon(
               onPressed: provider.clearFilters,
               icon: const Icon(Icons.filter_alt_off, size: 16),
@@ -274,6 +244,77 @@ class NotesListScreen extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSyncStatus(BuildContext context, NotesProvider provider) {
+    final theme = Theme.of(context);
+
+    final message = provider.syncMessage ?? 'Checking synchronization...';
+
+    final isSyncing = provider.isSyncing;
+    final isSynced = message == 'Synced';
+
+    final icon = isSyncing
+        ? Icons.sync_rounded
+        : isSynced
+        ? Icons.cloud_done_rounded
+        : Icons.cloud_off_rounded;
+
+    final color = isSyncing
+        ? AppTheme.secondary
+        : isSynced
+        ? Colors.green
+        : Colors.orange;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Material(
+          color: color.withValues(alpha: 0.09),
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: isSyncing ? null : provider.retrySync,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isSyncing)
+                    SizedBox(
+                      width: 15,
+                      height: 15,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: color,
+                      ),
+                    )
+                  else
+                    Icon(icon, size: 16, color: color),
+
+                  const SizedBox(width: 8),
+
+                  Text(
+                    message,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurface,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+
+                  if (!isSyncing) ...[
+                    const SizedBox(width: 7),
+                    Icon(Icons.refresh_rounded, size: 14, color: color),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -302,10 +343,7 @@ class NotesListScreen extends StatelessWidget {
                     height: 46,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [
-                          AppTheme.primary,
-                          AppTheme.secondary,
-                        ],
+                        colors: [AppTheme.primary, AppTheme.secondary],
                       ),
                       borderRadius: BorderRadius.circular(15),
                       boxShadow: [
@@ -378,6 +416,9 @@ class NotesListScreen extends StatelessWidget {
               ),
             ),
 
+            // CLOUD SYNCHRONIZATION STATUS
+            _buildSyncStatus(context, provider),
+
             // MAIN INTRODUCTION
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
@@ -444,14 +485,8 @@ class NotesListScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: isDark
-                            ? const [
-                                Color(0xFF191C38),
-                                Color(0xFF17283A),
-                              ]
-                            : const [
-                                Color(0xFFEDE8FF),
-                                Color(0xFFE2F8FC),
-                              ],
+                            ? const [Color(0xFF191C38), Color(0xFF17283A)]
+                            : const [Color(0xFFEDE8FF), Color(0xFFE2F8FC)],
                       ),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
@@ -569,9 +604,7 @@ class NotesListScreen extends StatelessWidget {
             ),
 
             // NOTES
-            Expanded(
-              child: _buildBody(context, provider, notes),
-            ),
+            Expanded(child: _buildBody(context, provider, notes)),
           ],
         ),
       ),
@@ -584,10 +617,7 @@ class NotesListScreen extends StatelessWidget {
         icon: const Icon(Icons.add_rounded),
         label: const Text(
           'Create Note',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.3,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.3),
         ),
       ),
     );
@@ -600,9 +630,7 @@ class NotesListScreen extends StatelessWidget {
   ) {
     if (provider.isLoading) {
       return const Center(
-        child: CircularProgressIndicator(
-          color: AppTheme.secondary,
-        ),
+        child: CircularProgressIndicator(color: AppTheme.secondary),
       );
     }
 
@@ -619,10 +647,7 @@ class NotesListScreen extends StatelessWidget {
                 color: Colors.redAccent,
               ),
               const SizedBox(height: 12),
-              Text(
-                provider.errorMessage!,
-                textAlign: TextAlign.center,
-              ),
+              Text(provider.errorMessage!, textAlign: TextAlign.center),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: provider.loadNotes,
@@ -635,8 +660,8 @@ class NotesListScreen extends StatelessWidget {
     }
 
     if (notes.isEmpty) {
-      final hasFilters = provider.selectedCategory != null ||
-          provider.selectedTag != null;
+      final hasFilters =
+          provider.selectedCategory != null || provider.selectedTag != null;
 
       return EmptyNotesWidget(
         isSearching: provider.totalNotes > 0 || hasFilters,
@@ -666,8 +691,8 @@ class NotesListScreen extends StatelessWidget {
         final columns = width >= 1100
             ? 4
             : width >= 700
-                ? 3
-                : 2;
+            ? 3
+            : 2;
 
         return GridView.builder(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 110),
@@ -713,9 +738,7 @@ class _HeaderAction extends StatelessWidget {
             height: 40,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(13),
-              border: Border.all(
-                color: Theme.of(context).dividerColor,
-              ),
+              border: Border.all(color: Theme.of(context).dividerColor),
             ),
             child: Icon(
               icon,

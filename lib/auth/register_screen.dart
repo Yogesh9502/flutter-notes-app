@@ -189,7 +189,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
 
                       const SizedBox(height: 12),
-                      
+
                       _label('EMAIL ADDRESS'),
                       const SizedBox(height: 9),
 

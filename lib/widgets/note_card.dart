@@ -93,8 +93,8 @@ class NoteCard extends StatelessWidget {
                 color: note.isPinned
                     ? const Color(0xFF8B5CF6).withValues(alpha: 0.65)
                     : (isDark
-                        ? Colors.white.withValues(alpha: 0.12)
-                        : Colors.black.withValues(alpha: 0.06)),
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : Colors.black.withValues(alpha: 0.06)),
                 width: note.isPinned ? 1.4 : 1,
               ),
               boxShadow: [

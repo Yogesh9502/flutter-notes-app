@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import 'package:flutter/widgets.dart';
 
 import '../database/database_helper.dart';
 import '../models/note_model.dart';
@@ -16,8 +17,10 @@ enum NoteSortOption {
   titleDescending,
 }
 
-class NotesProvider extends ChangeNotifier {
-  NotesProvider({required this.userId});
+class NotesProvider extends ChangeNotifier with WidgetsBindingObserver {
+  NotesProvider({required this.userId}) {
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   final String userId;
 
@@ -35,6 +38,12 @@ class NotesProvider extends ChangeNotifier {
   bool _isSyncing = false;
   bool _isFlushingQueue = false;
   bool _isAccountDeletionInProgress = false;
+  Timer? _syncRetryTimer;
+
+  int _syncRetryAttempt = 0;
+
+  bool _retryRequiresFullSync = false;
+  bool _isDisposed = false;
 
   int _activeCloudCallbacks = 0;
 
@@ -142,7 +151,7 @@ class NotesProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isDarkMode => _isDarkMode;
   bool get isGridView => _isGridView;
-  bool get isSyncing => _isSyncing;
+  bool get isSyncing => _isSyncing || _isFlushingQueue;
 
   String? get errorMessage => _errorMessage;
   String? get syncMessage => _syncMessage;
@@ -265,69 +274,165 @@ class NotesProvider extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> _flushPendingQueue() async {
-    if (_isFlushingQueue || _isAccountDeletionInProgress) {
+    if (_isFlushingQueue || _isAccountDeletionInProgress || _isDisposed) {
       return;
     }
 
     _isFlushingQueue = true;
+    _syncMessage = 'Syncing changes...';
+    notifyListeners();
+
+    bool failed = false;
 
     try {
-      final operations = await _database.getPendingOperations(userId);
+      while (!_isAccountDeletionInProgress) {
+        final operations = await _database.getPendingOperations(userId);
 
-      for (final operation in operations) {
-        if (_isAccountDeletionInProgress) {
+        if (operations.isEmpty) {
           break;
         }
 
-        final noteId = operation['note_id'] as String;
-        final action = operation['operation'] as String;
-        final queuedAt = operation['updated_at'] as int;
+        bool madeProgress = false;
 
-        try {
-          if (action == 'upload') {
-            final payload = operation['payload'] as String?;
-
-            if (payload == null) {
-              throw Exception('Missing note data in sync queue.');
-            }
-
-            final decoded = jsonDecode(payload) as Map<String, dynamic>;
-            final note = Note.fromMap(decoded);
-
-            await _firestore.saveNote(userId, note);
-          } else if (action == 'delete') {
-            final deletedAt = DateTime.fromMillisecondsSinceEpoch(queuedAt);
-
-            await _firestore.saveDeletion(userId, noteId, deletedAt);
+        for (final operation in operations) {
+          if (_isAccountDeletionInProgress) {
+            break;
           }
 
-          // Only remove the exact operation that was uploaded.
-          // A newer queued operation must remain untouched.
-          await _database.removePendingOperation(
-            userId,
-            noteId,
-            expectedUpdatedAt: queuedAt,
-          );
-        } catch (e) {
-          _syncMessage = 'Changes saved locally. Waiting to sync.';
-          debugPrint('Pending sync failed for $noteId: $e');
+          final noteId = operation['note_id'] as String;
+          final action = operation['operation'] as String;
+          final queuedAt = operation['updated_at'] as int;
+
+          try {
+            if (action == 'upload') {
+              final payload = operation['payload'] as String?;
+
+              if (payload == null) {
+                throw Exception('Missing note data in sync queue.');
+              }
+
+              final decoded = jsonDecode(payload) as Map<String, dynamic>;
+              final note = Note.fromMap(decoded);
+
+              await _firestore.saveNote(userId, note);
+            } else if (action == 'delete') {
+              final deletedAt = DateTime.fromMillisecondsSinceEpoch(queuedAt);
+
+              await _firestore.saveDeletion(userId, noteId, deletedAt);
+            } else {
+              throw StateError('Unknown sync operation: $action');
+            }
+
+            await _database.removePendingOperation(
+              userId,
+              noteId,
+              expectedUpdatedAt: queuedAt,
+            );
+
+            madeProgress = true;
+          } catch (e) {
+            failed = true;
+
+            _syncMessage = 'Changes saved locally. Waiting to sync.';
+
+            debugPrint('Pending sync failed for $noteId: $e');
+            break;
+          }
+        }
+
+        if (failed || !madeProgress) {
+          break;
         }
       }
 
+      if (_isAccountDeletionInProgress) return;
+
       final remaining = await _database.getPendingOperations(userId);
 
-      _syncMessage = remaining.isEmpty
-          ? 'Synced'
-          : 'Some changes are waiting to sync.';
+      if (remaining.isEmpty) {
+        if (!_retryRequiresFullSync) {
+          _syncMessage = 'Synced';
+          _syncRetryAttempt = 0;
+
+          _syncRetryTimer?.cancel();
+          _syncRetryTimer = null;
+        }
+      } else {
+        _syncMessage = 'Changes saved locally. Waiting to sync.';
+        _scheduleSyncRetry();
+      }
     } catch (e) {
-      _syncMessage = 'Cloud sync will retry when available.';
+      _syncMessage = 'Cloud connection interrupted. Retrying automatically.';
+
       debugPrint('Sync queue error: $e');
+
+      _scheduleSyncRetry();
     } finally {
       _isFlushingQueue = false;
 
-      if (!_isLoading) {
+      if (!_isDisposed) {
         notifyListeners();
       }
+    }
+  }
+
+  void _scheduleSyncRetry({bool fullSync = false}) {
+    if (_isAccountDeletionInProgress || _isDisposed) {
+      return;
+    }
+
+    // A full cloud sync takes priority over a queue-only retry.
+    _retryRequiresFullSync = _retryRequiresFullSync || fullSync;
+
+    if (_syncRetryTimer != null) {
+      return;
+    }
+
+    // 5, 10, 20, 40, 80, 160, then 300 seconds.
+    final delaySeconds = _syncRetryAttempt >= 6
+        ? 300
+        : 5 * (1 << _syncRetryAttempt);
+
+    _syncRetryAttempt++;
+
+    _syncRetryTimer = Timer(Duration(seconds: delaySeconds), () {
+      _syncRetryTimer = null;
+
+      if (_isDisposed || _isAccountDeletionInProgress) {
+        return;
+      }
+
+      final shouldPerformFullSync = _retryRequiresFullSync;
+      _retryRequiresFullSync = false;
+
+      if (shouldPerformFullSync) {
+        unawaited(_initialCloudSync());
+      } else {
+        unawaited(_flushPendingQueue());
+      }
+    });
+  }
+
+  Future<void> retrySync() async {
+    if (_isDisposed ||
+        _isLoading ||
+        _isSyncing ||
+        _isFlushingQueue ||
+        _isAccountDeletionInProgress) {
+      return;
+    }
+
+    _syncRetryTimer?.cancel();
+    _syncRetryTimer = null;
+    _retryRequiresFullSync = false;
+
+    await _initialCloudSync();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_isLoading) {
+      unawaited(retrySync());
     }
   }
 
@@ -336,12 +441,19 @@ class NotesProvider extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> _initialCloudSync() async {
+    if (_isSyncing || _isAccountDeletionInProgress || _isDisposed) {
+      return;
+    }
+
     _isSyncing = true;
-    _syncMessage = 'Synchronizing...';
+    _syncMessage = 'Checking cloud synchronization...';
+
     notifyListeners();
 
     try {
       await _flushPendingQueue();
+
+      if (_isAccountDeletionInProgress) return;
 
       final cloudNotes = await _firestore.fetchNotes(userId);
       final cloudDeletions = await _firestore.fetchDeletedNotes(userId);
@@ -351,7 +463,7 @@ class NotesProvider extends ChangeNotifier {
 
       final localById = {for (final note in localNotes) note.id: note};
 
-      // Reconcile permanent cloud deletion markers.
+      // Reconcile permanent cloud deletions.
       for (final entry in cloudDeletions.entries) {
         final localNote = localById[entry.key];
 
@@ -364,8 +476,7 @@ class NotesProvider extends ChangeNotifier {
         }
       }
 
-      // Reconcile cloud notes with local notes.
-      // Notes in Trash are still valid notes and must sync normally.
+      // Reconcile cloud notes.
       for (final cloudNote in cloudNotes) {
         final deletedAt = cloudDeletions[cloudNote.id];
 
@@ -384,7 +495,7 @@ class NotesProvider extends ChangeNotifier {
         }
       }
 
-      // Upload local notes that have no cloud copy or deletion marker.
+      // Upload local notes without a cloud copy or deletion marker.
       for (final localNote in localNotes) {
         final hasCloudNote = cloudById.containsKey(localNote.id);
         final hasCloudDeletion = cloudDeletions.containsKey(localNote.id);
@@ -397,13 +508,33 @@ class NotesProvider extends ChangeNotifier {
       await _flushPendingQueue();
 
       _notes = await _database.getNotes(userId);
-      _syncMessage = 'Synced';
+
+      final remaining = await _database.getPendingOperations(userId);
+
+      if (remaining.isEmpty) {
+        _syncMessage = 'Synced';
+
+        _syncRetryTimer?.cancel();
+        _syncRetryTimer = null;
+
+        _syncRetryAttempt = 0;
+        _retryRequiresFullSync = false;
+      } else {
+        _syncMessage = 'Changes saved locally. Waiting to sync.';
+        _scheduleSyncRetry();
+      }
     } catch (e) {
-      _syncMessage = 'Changes saved locally. Waiting to sync.';
+      _syncMessage = 'Cloud connection interrupted. Local changes are safe.';
+
       debugPrint('Initial cloud sync failed: $e');
+
+      _scheduleSyncRetry(fullSync: true);
     } finally {
       _isSyncing = false;
-      notifyListeners();
+
+      if (!_isDisposed) {
+        notifyListeners();
+      }
     }
   }
 
@@ -489,10 +620,17 @@ class NotesProvider extends ChangeNotifier {
             }
           },
           onError: (Object error) {
-            if (_isAccountDeletionInProgress) return;
+            if (_isAccountDeletionInProgress || _isDisposed) {
+              return;
+            }
 
-            _syncMessage = 'Cloud connection interrupted.';
+            _syncMessage =
+                'Cloud connection interrupted. Retrying automatically.';
+
             debugPrint('Cloud listener error: $error');
+
+            _scheduleSyncRetry(fullSync: true);
+
             notifyListeners();
           },
         );
@@ -783,7 +921,15 @@ class NotesProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
+
+    _syncRetryTimer?.cancel();
+    _syncRetryTimer = null;
+
+    WidgetsBinding.instance.removeObserver(this);
+
     _cloudSubscription?.cancel();
+
     super.dispose();
   }
 }

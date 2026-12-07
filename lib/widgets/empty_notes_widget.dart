@@ -3,10 +3,7 @@ import 'package:material_ui/material_ui.dart';
 class EmptyNotesWidget extends StatelessWidget {
   final bool isSearching;
 
-  const EmptyNotesWidget({
-    super.key,
-    this.isSearching = false,
-  });
+  const EmptyNotesWidget({super.key, this.isSearching = false});
 
   @override
   Widget build(BuildContext context) {
@@ -19,9 +16,7 @@ class EmptyNotesWidget extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              isSearching
-                  ? Icons.search_off_rounded
-                  : Icons.note_alt_outlined,
+              isSearching ? Icons.search_off_rounded : Icons.note_alt_outlined,
               size: 76,
               color: theme.colorScheme.primary,
             ),

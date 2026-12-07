@@ -1,4 +1,3 @@
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -33,8 +32,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       setState(() {});
 
-      final isVerified =
-          _authService.currentUser?.emailVerified ?? false;
+      final isVerified = _authService.currentUser?.emailVerified ?? false;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -48,11 +46,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not refresh status: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not refresh status: $e')));
     }
   }
 
@@ -212,8 +208,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _nameController.text =
-        _authService.currentUser?.displayName ?? '';
+    _nameController.text = _authService.currentUser?.displayName ?? '';
   }
 
   @override
@@ -260,10 +255,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             FilledButton(
               onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  _nameController.text.trim(),
-                );
+                Navigator.pop(dialogContext, _nameController.text.trim());
               },
               child: const Text('SAVE'),
             ),
@@ -375,9 +367,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final user = snapshot.data;
 
           if (user == null) {
-            return const Center(
-              child: Text('No signed-in account found.'),
-            );
+            return const Center(child: Text('No signed-in account found.'));
           }
 
           final displayName = user.displayName?.trim().isNotEmpty == true
@@ -422,10 +412,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: const LinearGradient(
-                          colors: [
-                            AppTheme.primary,
-                            AppTheme.secondary,
-                          ],
+                          colors: [AppTheme.primary, AppTheme.secondary],
                         ),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.65),
@@ -469,7 +456,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(height: 18),
                     OutlinedButton.icon(
-                      onPressed: _isSaving ? null : () => _editName(displayName),
+                      onPressed: _isSaving
+                          ? null
+                          : () => _editName(displayName),
                       icon: const Icon(Icons.edit_outlined, size: 17),
                       label: Text(_isSaving ? 'Saving...' : 'Edit profile'),
                       style: OutlinedButton.styleFrom(
@@ -504,22 +493,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   user.emailVerified
                       ? Icons.verified_rounded
                       : Icons.info_outline_rounded,
-                  color: user.emailVerified
-                      ? Colors.green
-                      : Colors.orange,
+                  color: user.emailVerified ? Colors.green : Colors.orange,
                 ),
               ),
 
               const SizedBox(height: 24),
 
               _sectionTitle('SECURITY', secondary),
-              
+
               TextButton.icon(
                 onPressed: _refreshVerificationStatus,
                 icon: const Icon(Icons.refresh),
                 label: const Text('Refresh verification status'),
               ),
-              
+
               const SizedBox(height: 12),
 
               if (!user.emailVerified)
@@ -536,10 +523,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       : const Icon(Icons.arrow_forward_ios_rounded, size: 16),
                   onTap: _isSendingVerification ? null : _sendVerification,
                 ),
-              
+
               _actionTile(
                 icon: Icons.delete_forever_outlined,
-                title: _isDeletingAccount ? 'Deleting account...' : 'Delete account',
+                title: _isDeletingAccount
+                    ? 'Deleting account...'
+                    : 'Delete account',
                 subtitle: 'Permanently remove your account and all its notes',
                 trailing: _isDeletingAccount
                     ? const SizedBox(
@@ -608,10 +597,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           const SizedBox(height: 4),
                           Text(
                             'Your account is connected to Firebase.',
-                            style: TextStyle(
-                              color: secondary,
-                              fontSize: 12,
-                            ),
+                            style: TextStyle(color: secondary, fontSize: 12),
                           ),
                         ],
                       ),
@@ -697,7 +683,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-
   Widget _profileTile({
     required IconData icon,
     required String title,
@@ -711,9 +696,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: theme.dividerColor.withValues(alpha: 0.5),
-        ),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
       ),
       child: Material(
         color: theme.colorScheme.surface,
@@ -739,10 +722,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              subtitle,
-              style: const TextStyle(fontSize: 12),
-            ),
+            child: Text(subtitle, style: const TextStyle(fontSize: 12)),
           ),
           trailing: trailing,
           onTap: onTap,

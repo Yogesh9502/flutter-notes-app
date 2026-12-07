@@ -7,10 +7,7 @@ import '../providers/notes_provider.dart';
 class TrashScreen extends StatelessWidget {
   const TrashScreen({super.key});
 
-  Future<void> _confirmPermanentDelete(
-    BuildContext context,
-    Note note,
-  ) async {
+  Future<void> _confirmPermanentDelete(BuildContext context, Note note) async {
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -42,30 +39,22 @@ class TrashScreen extends StatelessWidget {
     if (shouldDelete != true || !context.mounted) return;
 
     try {
-      await context
-          .read<NotesProvider>()
-          .permanentlyDeleteNote(note.id);
+      await context.read<NotesProvider>().permanentlyDeleteNote(note.id);
 
       if (!context.mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Note permanently deleted.'),
-        ),
+        const SnackBar(content: Text('Note permanently deleted.')),
       );
     } catch (e) {
       if (!context.mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to delete note: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Unable to delete note: $e')));
     }
   }
 
-  Future<void> _restoreNote(
-    BuildContext context,
-    Note note,
-  ) async {
+  Future<void> _restoreNote(BuildContext context, Note note) async {
     try {
       await context.read<NotesProvider>().restoreFromTrash(note);
 
@@ -77,9 +66,8 @@ class TrashScreen extends StatelessWidget {
     } catch (e) {
       if (!context.mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to restore note: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Unable to restore note: $e')));
     }
   }
 
@@ -89,9 +77,7 @@ class TrashScreen extends StatelessWidget {
     final trashNotes = provider.trashNotes;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Trash'),
-      ),
+      appBar: AppBar(title: const Text('Trash')),
       body: SafeArea(
         child: trashNotes.isEmpty
             ? Center(
@@ -123,7 +109,8 @@ class TrashScreen extends StatelessWidget {
             : ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: trashNotes.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 10),
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final note = trashNotes[index];
 
@@ -143,9 +130,7 @@ class TrashScreen extends StatelessWidget {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  note.title.isEmpty
-                                      ? 'Untitled'
-                                      : note.title,
+                                  note.title.isEmpty ? 'Untitled' : note.title,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(

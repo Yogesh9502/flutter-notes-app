@@ -142,7 +142,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
 
                 const SizedBox(height: 12),
-                
+
                 Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
@@ -183,10 +183,7 @@ class SettingsScreen extends StatelessWidget {
                         provider.isDarkMode
                             ? 'Midnight theme is enabled'
                             : 'Light theme is enabled',
-                        style: TextStyle(
-                          color: secondaryColor,
-                          fontSize: 12,
-                        ),
+                        style: TextStyle(color: secondaryColor, fontSize: 12),
                       ),
                       value: provider.isDarkMode,
                       activeTrackColor: AppTheme.primary,

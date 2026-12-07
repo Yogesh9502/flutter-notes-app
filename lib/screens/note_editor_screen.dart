@@ -34,12 +34,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
     _titleController = TextEditingController(text: note?.title ?? '');
     _contentController = TextEditingController(text: note?.content ?? '');
-    _categoryController = TextEditingController(
-      text: note?.category ?? '',
-    );
-    _tagsController = TextEditingController(
-      text: note?.tags.join(', ') ?? '',
-    );
+    _categoryController = TextEditingController(text: note?.category ?? '');
+    _tagsController = TextEditingController(text: note?.tags.join(', ') ?? '');
 
     _selectedColor = note?.colorValue ?? 0xFFFFF1B8;
     _isPinned = note?.isPinned ?? false;
@@ -75,9 +71,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
     if (title.isEmpty && content.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter a title or note content.'),
-        ),
+        const SnackBar(content: Text('Please enter a title or note content.')),
       );
       return;
     }
@@ -86,8 +80,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
     try {
       final provider = context.read<NotesProvider>();
-      final normalizedCategory =
-          category.isEmpty ? null : category;
+      final normalizedCategory = category.isEmpty ? null : category;
 
       if (widget.note == null) {
         await provider.addNote(
@@ -117,9 +110,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to save note: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Unable to save note: $e')));
 
       setState(() => _isSaving = false);
     }
@@ -149,10 +141,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(
-          color: AppTheme.primary,
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
       ),
     );
   }
@@ -342,10 +331,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 const SizedBox(height: 7),
                 Text(
                   'Use one category to organize this note.',
-                  style: TextStyle(
-                    color: secondaryColor,
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: secondaryColor, fontSize: 11),
                 ),
 
                 const SizedBox(height: 22),
@@ -367,10 +353,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 const SizedBox(height: 7),
                 Text(
                   'Separate multiple tags with commas.',
-                  style: TextStyle(
-                    color: secondaryColor,
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: secondaryColor, fontSize: 11),
                 ),
 
                 const SizedBox(height: 22),

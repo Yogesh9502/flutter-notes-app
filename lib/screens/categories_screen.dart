@@ -13,9 +13,7 @@ class CategoriesScreen extends StatelessWidget {
     final categories = provider.categories;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Categories'),
-      ),
+      appBar: AppBar(title: const Text('Categories')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -24,10 +22,7 @@ class CategoriesScreen extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [
-                    AppTheme.primary,
-                    AppTheme.secondary,
-                  ],
+                  colors: [AppTheme.primary, AppTheme.secondary],
                 ),
                 borderRadius: BorderRadius.circular(22),
               ),
@@ -61,10 +56,7 @@ class CategoriesScreen extends StatelessWidget {
                   SizedBox(height: 5),
                   Text(
                     'Choose a category to view its notes.',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                 ],
               ),
@@ -76,10 +68,7 @@ class CategoriesScreen extends StatelessWidget {
               child: ListTile(
                 leading: const CircleAvatar(
                   backgroundColor: Color(0x228B5CF6),
-                  child: Icon(
-                    Icons.notes_rounded,
-                    color: AppTheme.primary,
-                  ),
+                  child: Icon(Icons.notes_rounded, color: AppTheme.primary),
                 ),
                 title: const Text(
                   'All notes',
@@ -141,16 +130,16 @@ class CategoriesScreen extends StatelessWidget {
                     .where((note) => note.category == category)
                     .length;
 
-                final isSelected =
-                    provider.selectedCategory == category;
+                final isSelected = provider.selectedCategory == category;
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Card(
                     child: ListTile(
                       leading: CircleAvatar(
-                        backgroundColor:
-                            AppTheme.primary.withValues(alpha: 0.12),
+                        backgroundColor: AppTheme.primary.withValues(
+                          alpha: 0.12,
+                        ),
                         child: const Icon(
                           Icons.folder_rounded,
                           color: AppTheme.primary,
@@ -158,13 +147,9 @@ class CategoriesScreen extends StatelessWidget {
                       ),
                       title: Text(
                         category,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      subtitle: Text(
-                        '$count ${count == 1 ? 'note' : 'notes'}',
-                      ),
+                      subtitle: Text('$count ${count == 1 ? 'note' : 'notes'}'),
                       trailing: isSelected
                           ? const Icon(
                               Icons.check_circle,
