@@ -688,11 +688,15 @@ class NotesListScreen extends StatelessWidget {
 
         final width = constraints.maxWidth;
 
-        final columns = width >= 1100
-            ? 4
-            : width >= 700
+        final columns = width < 520
+            ? 1
+            : width < 850
+            ? 2
+            : width < 1200
             ? 3
-            : 2;
+            : 4;
+
+        final cardHeight = width < 520 ? 230.0 : 255.0;
 
         return GridView.builder(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 110),
@@ -700,7 +704,7 @@ class NotesListScreen extends StatelessWidget {
             crossAxisCount: columns,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 255,
+            mainAxisExtent: cardHeight,
           ),
           itemCount: notes.length,
           itemBuilder: (context, index) {

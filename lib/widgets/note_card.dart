@@ -64,7 +64,7 @@ class NoteCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final noteColor = Color(note.colorValue);
 
-    final tagsToShow = note.tags.take(3).toList();
+    final tagsToShow = note.tags.take(2).toList();
     final remainingTags = note.tags.length - tagsToShow.length;
 
     return Hero(
