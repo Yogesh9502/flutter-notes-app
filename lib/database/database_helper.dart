@@ -25,7 +25,7 @@ class DatabaseHelper {
 
     return openDatabase(
       path,
-      version: 3,
+      version: 4,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE notes (
@@ -35,6 +35,10 @@ class DatabaseHelper {
             content TEXT NOT NULL,
             color_value INTEGER NOT NULL,
             is_pinned INTEGER NOT NULL,
+            category TEXT,
+            tags TEXT NOT NULL DEFAULT '[]',
+            is_in_trash INTEGER NOT NULL DEFAULT 0,
+            trashed_at INTEGER,
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL
           )
@@ -50,9 +54,27 @@ class DatabaseHelper {
         if (oldVersion < 3) {
           await _createSyncQueue(db);
         }
+
+        if (oldVersion < 4) {
+          await db.execute('ALTER TABLE notes ADD COLUMN category TEXT');
+
+          await db.execute(
+            "ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
+          );
+
+          await db.execute(
+            'ALTER TABLE notes ADD COLUMN is_in_trash INTEGER NOT NULL DEFAULT 0',
+          );
+
+          await db.execute('ALTER TABLE notes ADD COLUMN trashed_at INTEGER');
+        }
       },
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // SYNC QUEUE
+  // ---------------------------------------------------------------------------
 
   Future<void> _createSyncQueue(DatabaseExecutor db) async {
     await db.execute('''
@@ -67,11 +89,19 @@ class DatabaseHelper {
     ''');
   }
 
+  // ---------------------------------------------------------------------------
+  // USER DATA
+  // ---------------------------------------------------------------------------
+
   Future<void> claimLegacyNotes(String userId) async {
     final db = await database;
 
     await db.update('notes', {'user_id': userId}, where: 'user_id IS NULL');
   }
+
+  // ---------------------------------------------------------------------------
+  // NOTES
+  // ---------------------------------------------------------------------------
 
   Future<List<Note>> getNotes(String userId) async {
     final db = await database;
@@ -116,7 +146,10 @@ class DatabaseHelper {
     );
   }
 
-  // Save or replace a pending upload.
+  // ---------------------------------------------------------------------------
+  // PENDING UPLOADS
+  // ---------------------------------------------------------------------------
+
   Future<void> enqueueNoteUpload(String userId, Note note) async {
     final db = await database;
 
@@ -129,7 +162,10 @@ class DatabaseHelper {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  // Save a pending deletion.
+  // ---------------------------------------------------------------------------
+  // PENDING DELETIONS
+  // ---------------------------------------------------------------------------
+
   Future<void> enqueueNoteDeletion(
     String userId,
     String noteId,
@@ -145,6 +181,10 @@ class DatabaseHelper {
       'updated_at': deletedAt.millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
+
+  // ---------------------------------------------------------------------------
+  // SYNC QUEUE MANAGEMENT
+  // ---------------------------------------------------------------------------
 
   Future<List<Map<String, dynamic>>> getPendingOperations(String userId) async {
     final db = await database;
@@ -189,8 +229,35 @@ class DatabaseHelper {
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // ACCOUNT DATA CLEANUP
+  // ---------------------------------------------------------------------------
+
+  Future<void> clearUserData(String userId) async {
+    final db = await database;
+
+    await db.transaction((transaction) async {
+      await transaction.delete(
+        'sync_queue',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
+
+      await transaction.delete(
+        'notes',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // DATABASE CLOSE
+  // ---------------------------------------------------------------------------
+
   Future<void> close() async {
     final db = await database;
+
     await db.close();
     _database = null;
   }

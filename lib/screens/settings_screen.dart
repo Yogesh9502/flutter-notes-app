@@ -142,10 +142,9 @@ class SettingsScreen extends StatelessWidget {
                 ),
 
                 const SizedBox(height: 12),
-
+                
                 Container(
                   decoration: BoxDecoration(
-                    color: surfaceColor,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: isDark
@@ -153,38 +152,46 @@ class SettingsScreen extends StatelessWidget {
                           : Colors.black.withValues(alpha: 0.05),
                     ),
                   ),
-                  child: SwitchListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 8,
-                    ),
-                    secondary: Container(
-                      padding: const EdgeInsets.all(11),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(13),
+                  child: Material(
+                    color: surfaceColor,
+                    borderRadius: BorderRadius.circular(20),
+                    clipBehavior: Clip.antiAlias,
+                    child: SwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 8,
                       ),
-                      child: const Icon(
-                        Icons.dark_mode_rounded,
-                        color: AppTheme.primary,
+                      secondary: Container(
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: const Icon(
+                          Icons.dark_mode_rounded,
+                          color: AppTheme.primary,
+                        ),
                       ),
-                    ),
-                    title: const Text(
-                      'Dark mode',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                      title: const Text(
+                        'Dark mode',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
                       ),
+                      subtitle: Text(
+                        provider.isDarkMode
+                            ? 'Midnight theme is enabled'
+                            : 'Light theme is enabled',
+                        style: TextStyle(
+                          color: secondaryColor,
+                          fontSize: 12,
+                        ),
+                      ),
+                      value: provider.isDarkMode,
+                      activeTrackColor: AppTheme.primary,
+                      onChanged: (_) => provider.toggleTheme(),
                     ),
-                    subtitle: Text(
-                      provider.isDarkMode
-                          ? 'Midnight theme is enabled'
-                          : 'Light theme is enabled',
-                      style: TextStyle(color: secondaryColor, fontSize: 12),
-                    ),
-                    value: provider.isDarkMode,
-                    activeTrackColor: AppTheme.primary,
-                    onChanged: (_) => provider.toggleTheme(),
                   ),
                 ),
 
@@ -306,44 +313,49 @@ class SettingsScreen extends StatelessWidget {
 
                 Container(
                   decoration: BoxDecoration(
-                    color: surfaceColor,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
                       color: Colors.red.withValues(alpha: 0.15),
                     ),
                   ),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 6,
-                    ),
-                    leading: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.red.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(12),
+                  child: Material(
+                    color: surfaceColor,
+                    borderRadius: BorderRadius.circular(18),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 6,
                       ),
-                      child: const Icon(
-                        Icons.logout_rounded,
+                      leading: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.logout_rounded,
+                          color: Colors.red,
+                        ),
+                      ),
+                      title: const Text(
+                        'Sign out',
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      subtitle: const Text('Sign out of your account'),
+                      trailing: const Icon(
+                        Icons.arrow_forward_ios_rounded,
                         color: Colors.red,
+                        size: 15,
                       ),
+                      onTap: () => _logout(context),
                     ),
-                    title: const Text(
-                      'Sign out',
-                      style: TextStyle(
-                        color: Colors.red,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    subtitle: const Text('Sign out of your account'),
-                    trailing: const Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      color: Colors.red,
-                      size: 15,
-                    ),
-                    onTap: () => _logout(context),
                   ),
                 ),
+
                 const SizedBox(height: 24),
 
                 Center(
